@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>2026 Discipline Calendar</title>
+
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif;}
+body{
+  margin:0;
+  background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  color:#fff;
+  overflow-x:hidden;
+}
+
+/* HEADER */
+header{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  padding:15px 20px;
+  overflow-x:auto;
+  white-space:nowrap;
+}
+
+button{
+  padding:8px 14px;
+  border:none;
+  border-radius:10px;
+  background:#00e5ff;
+  font-weight:600;
+  cursor:pointer;
+}
+
+select{
+  padding:6px 10px;
+  border-radius:6px;
+  border:none;
+  font-weight:600;
+}
+
+/* MAIN */
+.container{padding:20px;}
+
+.calendar{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(90px,1fr));
+  gap:12px;
+  margin-bottom:20px;
+}
+
+/* DAY */
+.day{
+  background:#3b515a;
+  border-radius:12px;
+  height:70px;
+  padding:10px;
+  cursor:pointer;
+  transition:.3s;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:600;
+  touch-action:manipulation;
+}
+
+.day.active{outline:2px solid #00e5ff;}
+.day.complete{background:#2ecc71;color:#0b2e1a;}
+.day.partial{background:#f1c40f;color:#1a1a1a;}
+.day.zero{background:#e74c3c;color:#fff;}
+
+/* OVERLAY */
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.4);
+  opacity:0;
+  pointer-events:none;
+  transition:.3s;
+}
+.overlay.active{opacity:1;pointer-events:auto;}
+
+/* TASK PANEL */
+.task-panel{
+  position:fixed;
+  top:0;
+  right:-320px;
+  width:300px;
+  height:100%;
+  background:#162c34;
+  padding:20px;
+  transition:.35s ease;
+  box-shadow:-10px 0 30px rgba(0,0,0,.4);
+}
+.task-panel.active{right:0;}
+
+.task-panel h3{
+  margin-top:0;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.task-panel button.done-btn{
+  background:#ff9f00;
+  margin-bottom:15px;
+  width:100%;
+}
+
+/* TASK */
+.task{margin:14px 0;}
+input[type="checkbox"]{
+  transform:scale(1.2);
+  margin-right:10px;
+}
+
+/* INFO */
+.info-container{
+  display:flex;
+  gap:15px;
+  margin-top:20px;
+  flex-wrap:wrap;
+}
+
+.info-box{
+  flex:1;
+  min-width:180px;
+  background:#1f3a4d;
+  padding:15px;
+  border-radius:10px;
+  text-align:center;
+}
+
+/* MOBILE */
+@media(max-width:600px){
+  .task-panel{
+    width:100%;
+    right:0;
+    bottom:-100%;
+    top:auto;
+    height:auto;
+    max-height:90dvh;
+    border-radius:16px 16px 0 0;
+  }
+  .task-panel.active{bottom:0;}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <button onclick="openPanel()">➕ Add Task</button>
+  <select id="monthSelect" onchange="changeMonth()">
+    <option>January</option><option>February</option><option>March</option>
+    <option>April</option><option>May</option><option>June</option>
+    <option>July</option><option>August</option><option>September</option>
+    <option>October</option><option>November</option><option>December</option>
+  </select>
+</header>
+
+<div class="container">
+  <div class="calendar" id="calendar"></div>
+
+  <div class="info-container">
+    <div class="info-box"><h4>Monthly Completion</h4><p id="monthlyCompletion">0%</p></div>
+    <div class="info-box"><h4>Skipped Tasks</h4><p id="monthlySkipped">0</p></div>
+    <div class="info-box"><h4>Accuracy</h4><p id="monthlyAccuracy">0%</p></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closePanel()"></div>
+
+<div class="task-panel" id="taskPanel">
+  <h3>Tasks <span onclick="closePanel()">❌</span></h3>
+  <button class="done-btn" onclick="markDone()">Done</button>
+  <p>Completion: <b id="completion">0%</b></p>
+
+  <div class="task"><label><input type="checkbox" data-task> Software Dev</label></div>
+  <div class="task"><label><input type="checkbox" data-task> DSA</label></div>
+  <div class="task"><label><input type="checkbox" data-task> Editing</label></div>
+  <div class="task"><label><input type="checkbox" data-task> Content Upload</label></div>
+  <div class="task"><label><input type="checkbox" data-task> English Speaking</label></div>
+  <div class="task"><label><input type="checkbox" data-task> Workout</label></div>
+</div>
+
+<script>
+const calendar=document.getElementById("calendar");
+const panel=document.getElementById("taskPanel");
+const overlay=document.getElementById("overlay");
+const checkboxes=document.querySelectorAll("[data-task]");
+const completion=document.getElementById("completion");
+const monthlyCompletion=document.getElementById("monthlyCompletion");
+const monthlySkipped=document.getElementById("monthlySkipped");
+const monthlyAccuracy=document.getElementById("monthlyAccuracy");
+const monthSelect=document.getElementById("monthSelect");
+
+const totalTasks=checkboxes.length;
+let selectedDay=null;
+let selectedMonth='January';
+const monthData={};
+
+for(const m of monthSelect.options){
+  monthData[m.text]=Array(31).fill(0).map(()=>Array(totalTasks).fill(false));
+}
+
+function openPanel(){panel.classList.add("active");overlay.classList.add("active");}
+function closePanel(){panel.classList.remove("active");overlay.classList.remove("active");}
+
+function syncTasks(){
+  if(!selectedDay) return;
+  const dayTasks=monthData[selectedMonth][selectedDay-1];
+  checkboxes.forEach((c,i)=>c.checked=dayTasks[i]);
+  updateCompletion();
+}
+
+checkboxes.forEach((c,i)=>{
+  c.onchange=()=>{
+    if(!selectedDay) return;
+    monthData[selectedMonth][selectedDay-1][i]=c.checked;
+    updateCompletion();
+    updateMonthlyStats();
+  };
+});
+
+function updateCompletion(){
+  const d=monthData[selectedMonth][selectedDay-1].filter(Boolean).length;
+  completion.textContent=Math.round(d/totalTasks*100)+"%";
+}
+
+function markDone(){
+  const dayEl=[...document.querySelectorAll(".day")].find(d=>d.textContent==selectedDay);
+  const done=monthData[selectedMonth][selectedDay-1].filter(Boolean).length;
+  dayEl.className="day "+(done===0?"zero":done<totalTasks?"partial":"complete");
+  updateMonthlyStats();
+}
+
+/* 🔑 TOUCH-SAFE DAY CLICK */
+function createDay(d){
+  const el=document.createElement("div");
+  el.className="day";
+  el.textContent=d;
+
+  let moved=false;
+  el.addEventListener("touchstart",()=>moved=false,{passive:true});
+  el.addEventListener("touchmove",()=>moved=true,{passive:true});
+  el.addEventListener("touchend",()=>{
+    if(moved) return;
+    activateDay(el,d);
+  });
+
+  el.addEventListener("click",()=>activateDay(el,d));
+  return el;
+}
+
+function activateDay(el,d){
+  document.querySelectorAll(".day").forEach(x=>x.classList.remove("active"));
+  el.classList.add("active");
+  selectedDay=d;
+  openPanel();
+  syncTasks();
+}
+
+function renderCalendar(){
+  calendar.innerHTML="";
+  for(let d=1;d<=31;d++){
+    calendar.appendChild(createDay(d));
+  }
+  updateMonthlyStats();
+}
+
+function updateMonthlyStats(){
+  let done=0, skipped=0;
+  monthData[selectedMonth].forEach(day=>day.forEach(t=>t?done++:skipped++));
+  const total=31*totalTasks;
+  monthlyCompletion.textContent=Math.round(done/total*100)+"%";
+  monthlySkipped.textContent=skipped;
+  monthlyAccuracy.textContent=Math.round(done/total*100)+"%";
+}
+
+function changeMonth(){
+  selectedMonth=monthSelect.value;
+  selectedDay=null;
+  closePanel();
+  renderCalendar();
+}
+
+renderCalendar();
+</script>
+
+</body>
+</html>
